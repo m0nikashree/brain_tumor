@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Brain Tumor MRI Classifier — Model Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0D10;
+    --panel:#14181D;
+    --panel-2:#191E24;
+    --line:#242A31;
+    --ink:#E8ECEF;
+    --muted:#8A939E;
+    --dim:#5B636C;
+
+    --glioma:#FF7A59;
+    --meningioma:#B98CFF;
+    --notumor:#5FD98A;
+    --pituitary:#4FD8E8;
+
+    --disp: 'Space Grotesk', sans-serif;
+    --body: 'IBM Plex Sans', sans-serif;
+    --mono: 'IBM Plex Mono', monospace;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--pituitary);color:#0B0D10;}
+
+  a{color:inherit;}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 32px;}
+  @media (max-width:640px){.wrap{padding:0 20px;}}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    background:rgba(11,13,16,0.88);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .topbar-inner{
+    max-width:1120px;margin:0 auto;padding:16px 32px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  @media (max-width:640px){.topbar-inner{padding:14px 20px;}}
+  .brand{
+    font-family:var(--mono);font-size:13px;letter-spacing:0.06em;
+    color:var(--muted);display:flex;align-items:center;gap:10px;
+  }
+  .brand .dot{width:7px;height:7px;border-radius:50%;background:var(--notumor);
+    box-shadow:0 0 8px var(--notumor);animation:pulse 2.4s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+  .topnav{display:flex;gap:26px;font-family:var(--mono);font-size:12.5px;color:var(--muted);}
+  .topnav a{text-decoration:none;transition:color .15s;}
+  .topnav a:hover{color:var(--ink);}
+  @media (max-width:760px){.topnav{display:none;}}
+
+  /* ---------- hero ---------- */
+  .hero{padding:76px 0 64px;position:relative;overflow:hidden;}
+  .hero-grid{
+    display:grid;grid-template-columns:1.1fr 0.9fr;gap:56px;align-items:center;
+  }
+  @media (max-width:900px){.hero-grid{grid-template-columns:1fr;gap:48px;}}
+
+  .eyebrow{
+    font-family:var(--mono);font-size:12.5px;letter-spacing:0.12em;color:var(--pituitary);
+    text-transform:uppercase;margin-bottom:18px;display:flex;align-items:center;gap:10px;
+  }
+  .eyebrow::before{content:'';width:20px;height:1px;background:var(--pituitary);}
+
+  h1{
+    font-family:var(--disp);font-weight:600;
+    font-size:clamp(34px,5vw,54px);line-height:1.06;letter-spacing:-0.01em;
+    margin-bottom:20px;
+  }
+  h1 .accent{color:var(--notumor);}
+  .hero-sub{
+    color:var(--muted);font-size:16px;max-width:46ch;margin-bottom:32px;
+  }
+  .hero-sub b{color:var(--ink);font-weight:600;}
+
+  .readout-row{display:flex;gap:28px;flex-wrap:wrap;}
+  .readout{font-family:var(--mono);}
+  .readout .val{font-size:30px;font-weight:600;color:var(--ink);line-height:1;}
+  .readout .lbl{font-size:11px;color:var(--dim);letter-spacing:0.06em;margin-top:6px;text-transform:uppercase;}
+
+  /* ---- scan viewer signature element ---- */
+  .viewer{
+    position:relative;aspect-ratio:1/1;background:radial-gradient(circle at 50% 45%, #14181D, #0B0D10 72%);
+    border:1px solid var(--line);border-radius:4px;overflow:hidden;
+  }
+  .corner{position:absolute;width:22px;height:22px;border-color:var(--pituitary);opacity:0.85;}
+  .corner.tl{top:14px;left:14px;border-top:2px solid;border-left:2px solid;}
+  .corner.tr{top:14px;right:14px;border-top:2px solid;border-right:2px solid;}
+  .corner.bl{bottom:14px;left:14px;border-bottom:2px solid;border-left:2px solid;}
+  .corner.br{bottom:14px;right:14px;border-bottom:2px solid;border-right:2px solid;}
+
+  .hud-text{position:absolute;font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:0.03em;}
+  .hud-tl{top:16px;left:44px;}
+  .hud-tr{top:16px;right:44px;text-align:right;}
+  .hud-bl{bottom:16px;left:44px;}
+  .hud-br{bottom:16px;right:44px;text-align:right;color:var(--notumor);}
+
+  .scan-svg{width:62%;height:62%;}
+  .scan-svg .slice{fill:none;stroke:var(--muted);stroke-width:1;opacity:0.55;}
+  .scan-svg .slice.active{stroke:var(--pituitary);opacity:0.9;}
+  .scan-svg .fill{fill:#1B2027;}
+
+  .scanline{
+    position:absolute;left:0;right:0;height:2px;
+    background:linear-gradient(90deg, transparent, var(--pituitary), transparent);
+    opacity:0.7;
+    animation:sweep 5s ease-in-out infinite;
+  }
+  @keyframes sweep{
+    0%{top:18%;opacity:0;}
+    10%{opacity:0.7;}
+    50%{top:80%;opacity:0.7;}
+    60%{opacity:0;}
+    100%{top:18%;opacity:0;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .scanline{animation:none;display:none;}
+    .brand .dot{animation:none;}
+  }
+
+  /* ---------- section shell ---------- */
+  section{padding:64px 0;border-top:1px solid var(--line);}
+  .sec-head{margin-bottom:36px;}
+  .sec-eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:0.1em;color:var(--dim);text-transform:uppercase;margin-bottom:10px;}
+  .sec-title{font-family:var(--disp);font-size:clamp(22px,3vw,30px);font-weight:600;letter-spacing:-0.01em;}
+  .sec-desc{color:var(--muted);max-width:64ch;margin-top:10px;font-size:15px;}
+
+  /* ---------- class cards ---------- */
+  .class-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+  @media (max-width:760px){.class-grid{grid-template-columns:repeat(2,1fr);}}
+  .class-card{
+    background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px;
+    border-top:3px solid var(--c);position:relative;
+  }
+  .class-name{font-family:var(--mono);font-size:12px;letter-spacing:0.04em;color:var(--c);text-transform:uppercase;margin-bottom:14px;}
+  .class-metric-row{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:1px dashed var(--line);}
+  .class-metric-row:last-child{border-bottom:none;}
+  .class-metric-lbl{font-size:12px;color:var(--muted);}
+  .class-metric-val{font-family:var(--mono);font-size:14px;color:var(--ink);font-weight:500;}
+
+  /* ---------- confusion matrix ---------- */
+  .cm-wrap{display:grid;grid-template-columns:1.1fr 0.9fr;gap:40px;align-items:center;}
+  @media (max-width:860px){.cm-wrap{grid-template-columns:1fr;}}
+  .cm-outer{display:flex;}
+  .cm-ylabel{writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--mono);font-size:11px;color:var(--dim);
+    display:flex;align-items:center;justify-content:center;padding-right:10px;letter-spacing:0.08em;text-transform:uppercase;}
+  .cm-grid{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:4px;flex:1;
+  }
+  .cm-cell{
+    aspect-ratio:1;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:var(--mono);cursor:default;transition:transform .12s;
+    border:1px solid rgba(255,255,255,0.04);
+  }
+  .cm-cell:hover{transform:scale(1.04);}
+  .cm-cell .n{font-size:16px;font-weight:600;}
+  .cm-cell .p{font-size:9.5px;opacity:0.7;margin-top:2px;}
+  .cm-labels-x{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px;margin-left:auto;width:calc(100% );}
+  .cm-labels-x span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center;text-transform:uppercase;letter-spacing:0.03em;}
+  .cm-axis-x{text-align:center;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:0.08em;text-transform:uppercase;margin-top:6px;}
+
+  .cm-note{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px 22px;font-size:14px;color:var(--muted);}
+  .cm-note b{color:var(--ink);}
+  .cm-note .tag{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 7px;border-radius:3px;background:rgba(255,122,89,0.12);color:var(--glioma);margin-bottom:10px;letter-spacing:0.04em;}
+
+  /* ---------- chart panel ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:24px;}
+  .chart-box{position:relative;height:280px;margin-top:8px;}
+
+  /* ---------- methodology ---------- */
+  .pipeline{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;}
+  .pipe-step{
+    flex:1;min-width:150px;background:var(--panel);border:1px solid var(--line);
+    padding:18px;position:relative;
+  }
+  .pipe-step:not(:last-child)::after{
+    content:'→';position:absolute;right:-13px;top:50%;transform:translateY(-50%);
+    color:var(--dim);font-family:var(--mono);z-index:2;background:var(--bg);
+    width:22px;text-align:center;
+  }
+  @media (max-width:760px){
+    .pipe-step:not(:last-child)::after{content:'↓';right:auto;left:50%;top:auto;bottom:-13px;transform:translateX(-50%);}
+    .pipeline{flex-direction:column;}
+  }
+  .pipe-num{font-family:var(--mono);font-size:11px;color:var(--pituitary);margin-bottom:8px;}
+  .pipe-title{font-family:var(--disp);font-weight:600;font-size:15px;margin-bottom:6px;}
+  .pipe-desc{font-size:12.5px;color:var(--muted);line-height:1.5;}
+
+  .spec-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:20px;border-radius:6px;overflow:hidden;}
+  @media (max-width:760px){.spec-grid{grid-template-columns:repeat(2,1fr);}}
+  .spec{background:var(--panel);padding:16px 18px;}
+  .spec .k{font-family:var(--mono);font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;}
+  .spec .v{font-family:var(--mono);font-size:15px;color:var(--ink);}
+
+  /* ---------- demo ---------- */
+  .demo-shell{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .demo-badge{
+    display:inline-flex;align-items:center;gap:7px;background:rgba(255,122,89,0.1);
+    border:1px solid rgba(255,122,89,0.3);color:var(--glioma);font-family:var(--mono);
+    font-size:11px;padding:6px 12px;border-radius:20px;letter-spacing:0.02em;
+  }
+  .demo-badge::before{content:'⚠';}
+  .demo-header{padding:22px 26px;border-bottom:1px solid var(--line);}
+  .demo-header p{color:var(--muted);font-size:13.5px;margin-top:10px;max-width:60ch;}
+  .demo-body{padding:26px;display:grid;grid-template-columns:1fr 1fr;gap:28px;}
+  @media (max-width:760px){.demo-body{grid-template-columns:1fr;}}
+
+  .step-label{font-family:var(--mono);font-size:11px;color:var(--pituitary);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;}
+
+  .dropzone{
+    border:1.5px dashed var(--line);border-radius:6px;height:180px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    cursor:pointer;transition:border-color .15s,background .15s;color:var(--muted);text-align:center;padding:16px;
+    position:relative;
+  }
+  .dropzone:hover{border-color:var(--pituitary);background:rgba(79,216,232,0.04);}
+  .dropzone.has-image{cursor:default;}
+  .dropzone img{max-height:100%;max-width:100%;object-fit:contain;border-radius:4px;}
+  .dropzone .dz-icon{font-size:26px;margin-bottom:8px;opacity:0.5;}
+  .dropzone .dz-txt{font-size:12.5px;}
+  input[type=file]{display:none;}
+
+  .dz-remove{
+    position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;
+    background:rgba(11,13,16,0.85);border:1px solid var(--line);color:var(--ink);
+    display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:14px;
+    cursor:pointer;transition:background .15s,border-color .15s;line-height:1;
+  }
+  .dz-remove:hover{background:rgba(255,122,89,0.18);border-color:var(--glioma);color:var(--glioma);}
+  .dz-swap-hint{
+    position:absolute;bottom:8px;left:8px;right:8px;text-align:center;
+    font-family:var(--mono);font-size:10px;letter-spacing:0.03em;color:var(--dim);
+    background:rgba(11,13,16,0.7);border-radius:4px;padding:4px 6px;opacity:0;
+    transition:opacity .15s;pointer-events:none;text-transform:uppercase;
+  }
+  .dropzone.has-image:hover .dz-swap-hint{opacity:1;}
+
+  select{
+    width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    font-family:var(--body);font-size:14px;padding:12px 14px;border-radius:6px;margin-top:6px;
+    appearance:none;-webkit-appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238A939E'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 14px center;
+  }
+  select.flash{border-color:var(--glioma);box-shadow:0 0 0 3px rgba(255,122,89,0.15);}
+  select:focus{outline:none;border-color:var(--pituitary);}
+
+  .btn{
+    margin-top:16px;width:100%;padding:13px;border-radius:6px;border:none;
+    background:var(--pituitary);color:#08121a;font-family:var(--mono);font-weight:600;font-size:13px;
+    letter-spacing:0.03em;cursor:pointer;transition:opacity .15s,transform .1s;text-transform:uppercase;
+  }
+  .btn:hover{opacity:0.88;}
+  .btn:active{transform:scale(0.99);}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;}
+
+  .result{margin-top:18px;display:none;}
+  .result.show{display:block;}
+  .result-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .result-verdict{font-family:var(--disp);font-size:20px;font-weight:600;}
+  .result-verdict.correct{color:var(--notumor);}
+  .result-verdict.wrong{color:var(--glioma);}
+  .conf-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;}
+  .conf-label{font-family:var(--mono);font-size:11px;width:88px;color:var(--muted);text-transform:uppercase;}
+  .conf-track{flex:1;height:8px;background:var(--panel-2);border-radius:4px;overflow:hidden;}
+  .conf-fill{height:100%;border-radius:4px;transition:width .6s ease;}
+  .conf-pct{font-family:var(--mono);font-size:11px;width:42px;text-align:right;color:var(--muted);}
+
+  /* ---------- footer ---------- */
+  footer{border-top:1px solid var(--line);padding:36px 0 48px;}
+  .foot-row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;font-family:var(--mono);font-size:11.5px;color:var(--dim);}
+  .foot-row a{color:var(--muted);text-decoration:none;}
+  .foot-row a:hover{color:var(--ink);}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="dot"></span>BRAIN-TUMOR-MRI · RESNET18</div>
+    <nav class="topnav">
+      <a href="#results">Results</a>
+      <a href="#confusion">Confusion Matrix</a>
+      <a href="#method">Method</a>
+      <a href="#demo">Live Demo</a>
+    </nav>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="hero" style="border-top:none;">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow">Brain MRI · 4-class classifier</div>
+        <h1>Same scan.<br>Four possible answers.<br><span class="accent">95.12%</span> right.</h1>
+        <p class="hero-sub">A ResNet18 CNN, fine-tuned on <b>7,023 brain MRI scans</b>, sorts each image into <b>glioma</b>, <b>meningioma</b>, <b>pituitary tumor</b>, or <b>no tumor</b> — evaluated on 1,600 scans it never saw during training.</p>
+        <div class="readout-row">
+          <div class="readout"><div class="val">95.12<span style="font-size:16px;color:var(--dim);">%</span></div><div class="lbl">Test accuracy</div></div>
+          <div class="readout"><div class="val">1,600</div><div class="lbl">Held-out test scans</div></div>
+          <div class="readout"><div class="val">4</div><div class="lbl">Diagnostic classes</div></div>
+        </div>
+      </div>
+      <div class="viewer">
+        <div class="scanline"></div>
+        <div class="corner tl"></div><div class="corner tr"></div>
+        <div class="corner bl"></div><div class="corner br"></div>
+        <div class="hud-text hud-tl">AXIAL · T1</div>
+        <div class="hud-text hud-tr">512×512</div>
+        <div class="hud-text hud-bl">MODEL: RESNET18-FT</div>
+        <div class="hud-text hud-br" id="hudConf">CONF: 95.12%</div>
+        <svg class="scan-svg" viewBox="0 0 200 200" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);">
+          <ellipse class="fill" cx="100" cy="100" rx="72" ry="86"/>
+          <ellipse class="slice" cx="100" cy="100" rx="72" ry="86"/>
+          <path class="slice active" d="M40,80 Q100,40 160,80 Q170,110 150,150 Q100,175 50,150 Q30,110 40,80 Z"/>
+          <ellipse class="slice" cx="100" cy="70" rx="18" ry="12" opacity="0.5"/>
+          <line class="slice" x1="100" y1="20" x2="100" y2="180" opacity="0.25"/>
+          <line class="slice" x1="20" y1="100" x2="180" y2="100" opacity="0.25"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section id="results">
+    <div class="sec-head">
+      <div class="sec-eyebrow">01 · Per-class performance</div>
+      <div class="sec-title">Where the model is confident — and where it isn't</div>
+      <p class="sec-desc">Precision, recall, and F1 computed from the confusion matrix below, on the balanced 400-scan-per-class test set.</p>
+    </div>
+    <div class="class-grid">
+      <div class="class-card" style="--c:var(--glioma);">
+        <div class="class-name">Glioma</div>
+        <div class="class-metric-row"><span class="class-metric-lbl">Precision</span><span class="class-metric-val">98.8%</span></div>
+        <div class="class-metric-row"><span class="class-metric-lbl">Recall</span><span class="class-metric-val">82.5%</span></div>
+        <div class="class-metric-row"><span class="class-metric-lbl">F1-score</span><span class="class-metric-val">89.9%</span></div>
+      </div>
+      <div class="class-card" style="--c:var(--meningioma);">
+        <div class="class-name">Meningioma</div>
+        <div class="class-metric-row"><span class="class-metric-lbl">Precision</span><span class="class-metric-val">88.3%</span></div>
+        <div class="class-metric-row"><span class="class-metric-lbl">Recall</span><span class="class-metric-val">98.5%</span></div>
+        <div class="class-metric-row"><span class="class-metric-lbl">F1-score</span><span class="class-metric-val">93.1%</span></div>
+      </div>
+      <div class="class-card" style="--c:var(--notumor);">
+        <div class="class-name">No Tumor</div>
+        <div class="class-metric-row"><span class="class-metric-lbl">Precision</span><span class="class-metric-val">95.5%</span></div>
+        <div class="class-metric-row"><span class="class-metric-lbl">Recall</span><span class="class-metric-val">100%</span></div>
+        <div class="class-metric-row"><span class="class-metric-lbl">F1-score</span><span class="class-metric-val">97.7%</span></div>
+      </div>
+      <div class="class-card" style="--c:var(--pituitary);">
+        <div class="class-name">Pituitary</div>
+        <div class="class-metric-row"><span class="class-metric-lbl">Precision</span><span class="class-metric-val">99.3%</span></div>
+        <div class="class-metric-row"><span class="class-metric-lbl">Recall</span><span class="class-metric-val">99.5%</span></div>
+        <div class="class-metric-row"><span class="class-metric-lbl">F1-score</span><span class="class-metric-val">99.4%</span></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px;">
+      <div class="sec-eyebrow" style="margin-bottom:14px;">Precision / Recall / F1 by class</div>
+      <div class="chart-box"><canvas id="metricsChart"></canvas></div>
+    </div>
+  </section>
+
+  <section id="confusion">
+    <div class="sec-head">
+      <div class="sec-eyebrow">02 · Confusion matrix</div>
+      <div class="sec-title">1,600 test scans, real predictions</div>
+      <p class="sec-desc">Rows are the true diagnosis, columns are what the model predicted. The diagonal is correct; everything off it is a genuine misclassification.</p>
+    </div>
+    <div class="cm-wrap">
+      <div>
+        <div class="cm-outer">
+          <div class="cm-ylabel">True label</div>
+          <div style="flex:1;">
+            <div class="cm-grid" id="cmGrid"></div>
+            <div class="cm-labels-x">
+              <span>Glioma</span><span>Meningioma</span><span>No Tumor</span><span>Pituitary</span>
+            </div>
+          </div>
+        </div>
+        <div class="cm-axis-x" style="margin-left:34px;">Predicted label</div>
+      </div>
+      <div class="cm-note">
+        <div class="tag">Main failure mode</div>
+        <p><b>51 of 400 glioma scans (12.75%) were predicted as meningioma</b>, and 19 more as "no tumor." This is glioma's real weak point — recall drops to 82.5% while every other class stays at 95%+.</p>
+        <p style="margin-top:12px;">This pattern isn't unique to this model — glioma and meningioma boundaries are a well-documented hard case in MRI-based classification research, since both can present as similarly-shaped masses depending on the slice. <b>No Tumor</b> scans, by contrast, were classified perfectly (400/400) — the clearest visual signal in the dataset.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="method">
+    <div class="sec-head">
+      <div class="sec-eyebrow">03 · Methodology</div>
+      <div class="sec-title">Transfer learning, not training from scratch</div>
+      <p class="sec-desc">With one day to build and defend this project, a pretrained backbone was the deliberate choice — it converges in a handful of epochs instead of dozens, which matters on a dataset this size.</p>
+    </div>
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="pipe-num">01</div>
+        <div class="pipe-title">MRI input</div>
+        <div class="pipe-desc">7,023 scans from Figshare, SARTAJ &amp; Br35H, combined into one Kaggle dataset. Resized to 224×224, normalized to ImageNet statistics.</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">02</div>
+        <div class="pipe-title">Augmentation</div>
+        <div class="pipe-desc">Mild, anatomically-realistic augmentation only: horizontal flip, ±10° rotation, slight brightness/contrast jitter.</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">03</div>
+        <div class="pipe-title">ResNet18 backbone</div>
+        <div class="pipe-desc">ImageNet-pretrained weights, fully fine-tuned at a low learning rate. Final layer replaced for 4-way output.</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">04</div>
+        <div class="pipe-title">Class-weighted loss</div>
+        <div class="pipe-desc">Cross-entropy weighted inversely to class frequency, to stop the model from leaning on the largest class.</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">05</div>
+        <div class="pipe-title">Held-out evaluation</div>
+        <div class="pipe-desc">Final metrics measured only on the dataset's untouched Testing/ folder — 1,600 scans never seen in any form during training.</div>
+      </div>
+    </div>
+
+    <div class="spec-grid">
+      <div class="spec"><div class="k">Backbone</div><div class="v">ResNet18 (ImageNet)</div></div>
+      <div class="spec"><div class="k">Train / Val split</div><div class="v">85 / 15, stratified</div></div>
+      <div class="spec"><div class="k">Epochs</div><div class="v">12</div></div>
+      <div class="spec"><div class="k">Hardware</div><div class="v">Colab T4 GPU</div></div>
+      <div class="spec"><div class="k">Optimizer</div><div class="v">Adam, lr 1e-4</div></div>
+      <div class="spec"><div class="k">Batch size</div><div class="v">32</div></div>
+      <div class="spec"><div class="k">Loss</div><div class="v">Weighted Cross-Entropy</div></div>
+      <div class="spec"><div class="k">Test set</div><div class="v">1,600 scans (balanced)</div></div>
+    </div>
+  </section>
+
+  <section id="demo">
+    <div class="sec-head">
+      <div class="sec-eyebrow">04 · Interactive demo</div>
+      <div class="sec-title">Try the classifier</div>
+      <p class="sec-desc">The trained model isn't wired into this webpage yet — that's the next step (a live backend). Until then, this is an honest simulator, not real inference.</p>
+    </div>
+    <div class="demo-shell">
+      <div class="demo-header">
+        <span class="demo-badge">Simulated, not live inference</span>
+        <p>This can't actually look at your photo. Upload any image, tell the simulator what it truly shows, and it will simulate whether the trained model would have gotten it right — using the model's <b>real, measured 95.12% accuracy</b> and its <b>real confusion pattern</b> (glioma really is the class it struggles with most).</p>
+      </div>
+      <div class="demo-body">
+        <div>
+          <div class="step-label">Step 1 — Upload a scan (any image)</div>
+          <div class="dropzone" id="dropzone">
+            <div id="dzContent">
+              <div class="dz-icon">◱</div>
+              <div class="dz-txt">Click to upload an image<br>(used only as a preview)</div>
+            </div>
+          </div>
+          <input type="file" id="fileInput" accept="image/*">
+        </div>
+        <div>
+          <div class="step-label">Step 2 — What does it actually show?</div>
+          <select id="trueLabel">
+            <option value="" disabled selected>Select the correct label…</option>
+            <option value="glioma">Glioma</option>
+            <option value="meningioma">Meningioma</option>
+            <option value="notumor">No Tumor</option>
+            <option value="pituitary">Pituitary</option>
+          </select>
+          <button class="btn" id="simulateBtn">Simulate prediction</button>
+
+          <div class="result" id="resultBox">
+            <div class="result-head">
+              <div class="result-verdict" id="verdict"></div>
+            </div>
+            <div id="confBars"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap foot-row">
+    <span>DATASET: NICKPARVAR BRAIN TUMOR MRI (KAGGLE) · CC BY 4.0</span>
+    <span>MODEL: RESNET18 TRANSFER LEARNING · TEST ACC 95.12%</span>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+  // ============ CONSTANTS: real measured data ============
+  var CLASSES = ['glioma','meningioma','notumor','pituitary'];
+  var CLASS_LABELS = {glioma:'Glioma', meningioma:'Meningioma', notumor:'No Tumor', pituitary:'Pituitary'};
+  var CLASS_COLORS = {glioma:'#FF7A59', meningioma:'#B98CFF', notumor:'#5FD98A', pituitary:'#4FD8E8'};
+
+  // confusion matrix [true][pred], real values from the notebook run
+  var CM = {
+    glioma:     {glioma:330, meningioma:51,  notumor:19,  pituitary:0},
+    meningioma: {glioma:3,   meningioma:394, notumor:0,   pituitary:3},
+    notumor:    {glioma:0,   meningioma:0,   notumor:400, pituitary:0},
+    pituitary:  {glioma:1,   meningioma:1,   notumor:0,   pituitary:398}
+  };
+  var ROW_TOTAL = 400;
+  var OVERALL_ACC = 0.9512;
+
+  var METRICS = {
+    glioma:     {precision:0.988, recall:0.825, f1:0.899},
+    meningioma: {precision:0.883, recall:0.985, f1:0.931},
+    notumor:    {precision:0.955, recall:1.000, f1:0.977},
+    pituitary:  {precision:0.993, recall:0.995, f1:0.994}
+  };
+
+  // ============ Confusion matrix render (independent, runs first) ============
+  (function renderConfusionMatrix(){
+    try{
+      var grid = document.getElementById('cmGrid');
+      var maxVal = 400;
+      CLASSES.forEach(function(trueCls){
+        CLASSES.forEach(function(predCls){
+          var n = CM[trueCls][predCls];
+          var pct = (n / ROW_TOTAL * 100);
+          var isDiag = trueCls === predCls;
+          var intensity = Math.min(n / maxVal, 1);
+          var cell = document.createElement('div');
+          cell.className = 'cm-cell';
+          var baseColor = isDiag ? CLASS_COLORS[trueCls] : '#FF7A59';
+          var alpha = isDiag ? (0.15 + intensity * 0.55) : (n === 0 ? 0.03 : 0.10 + intensity*0.5);
+          cell.style.background = hexToRgba(baseColor, alpha);
+          cell.style.color = isDiag && intensity > 0.5 ? '#0B0D10' : '#E8ECEF';
+          cell.innerHTML = '<span class="n">'+n+'</span><span class="p">'+pct.toFixed(1)+'%</span>';
+          cell.title = 'True: '+CLASS_LABELS[trueCls]+' → Predicted: '+CLASS_LABELS[predCls]+' ('+n+' scans)';
+          grid.appendChild(cell);
+        });
+      });
+    }catch(e){ console.error('Confusion matrix render failed:', e); }
+  })();
+
+  function hexToRgba(hex, a){
+    var r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+    return 'rgba('+r+','+g+','+b+','+a+')';
+  }
+
+  // ============ Demo / simulator logic (independent of charts, runs regardless of CDN success) ============
+  (function initDemo(){
+    var dropzone = document.getElementById('dropzone');
+    var fileInput = document.getElementById('fileInput');
+    var dzContent = document.getElementById('dzContent');
+    var trueLabelSelect = document.getElementById('trueLabel');
+    var simulateBtn = document.getElementById('simulateBtn');
+    var resultBox = document.getElementById('resultBox');
+    var verdictEl = document.getElementById('verdict');
+    var confBars = document.getElementById('confBars');
+    var hudConf = document.getElementById('hudConf');
+    var uploadedImage = false;
+
+    // real error distribution per class (excluding self), derived from the confusion matrix above
+    var ERROR_DIST = {
+      glioma:     [{cls:'meningioma', w:51}, {cls:'notumor', w:19}],
+      meningioma: [{cls:'glioma', w:3}, {cls:'pituitary', w:3}],
+      notumor:    [], // perfect recall — no wrong path exists
+      pituitary:  [{cls:'glioma', w:1}, {cls:'meningioma', w:1}]
+    };
+
+    var dzEmptyHTML = dzContent.innerHTML;
+
+    function resetDropzone(){
+      dropzone.classList.remove('has-image');
+      dropzone.innerHTML = '<div id="dzContent">' + dzEmptyHTML + '</div>';
+      dzContent = document.getElementById('dzContent');
+      uploadedImage = false;
+      fileInput.value = '';
+      resultBox.classList.remove('show');
+    }
+
+    dropzone.addEventListener('click', function(e){
+      if(e.target.closest('.dz-remove')) return; // handled separately below
+      if(!uploadedImage) fileInput.click();
+    });
+
+    fileInput.addEventListener('change', function(e){
+      var file = e.target.files[0];
+      if(!file) return;
+      var reader = new FileReader();
+      reader.onload = function(ev){
+        dropzone.innerHTML = '';
+        var img = document.createElement('img');
+        img.src = ev.target.result;
+        dropzone.appendChild(img);
+
+        var removeBtn = document.createElement('div');
+        removeBtn.className = 'dz-remove';
+        removeBtn.title = 'Remove image';
+        removeBtn.textContent = '✕';
+        removeBtn.addEventListener('click', function(ev2){
+          ev2.stopPropagation();
+          resetDropzone();
+        });
+        dropzone.appendChild(removeBtn);
+
+        var hint = document.createElement('div');
+        hint.className = 'dz-swap-hint';
+        hint.textContent = 'Click ✕ to remove, then upload a new image';
+        dropzone.appendChild(hint);
+
+        dropzone.classList.add('has-image');
+        uploadedImage = true;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    trueLabelSelect.addEventListener('change', function(){
+      trueLabelSelect.classList.remove('flash');
+    });
+
+    simulateBtn.addEventListener('click', function(){
+      if(!uploadedImage){
+        dropzone.style.borderColor = 'var(--glioma)';
+        setTimeout(function(){ dropzone.style.borderColor = ''; }, 900);
+        return;
+      }
+      var trueCls = trueLabelSelect.value;
+      if(!trueCls){
+        trueLabelSelect.classList.add('flash');
+        trueLabelSelect.focus();
+        return;
+      }
+
+      var recall = METRICS[trueCls].recall;
+      var isCorrect = Math.random() < recall;
+      var predCls = trueCls;
+
+      if(!isCorrect){
+        var options = ERROR_DIST[trueCls];
+        if(options.length === 0){
+          isCorrect = true; // notumor has no real error path
+        } else {
+          var totalW = options.reduce(function(s,o){return s+o.w;}, 0);
+          var r = Math.random() * totalW;
+          var acc = 0;
+          for(var i=0;i<options.length;i++){
+            acc += options[i].w;
+            if(r <= acc){ predCls = options[i].cls; break; }
+          }
+        }
+      }
+
+      // build a plausible confidence distribution
+      var conf = {};
+      CLASSES.forEach(function(c){ conf[c] = 0; });
+      var topConf = 0.80 + Math.random()*0.19;
+      conf[predCls] = topConf;
+      var remaining = 1 - topConf;
+      var others = CLASSES.filter(function(c){ return c !== predCls; });
+      var weights = others.map(function(){ return Math.random(); });
+      var wSum = weights.reduce(function(a,b){return a+b;},0);
+      others.forEach(function(c, i){ conf[c] = remaining * (weights[i]/wSum); });
+
+      verdictEl.textContent = isCorrect ? 'Correct — ' + CLASS_LABELS[predCls] : 'Missed — predicted ' + CLASS_LABELS[predCls];
+      verdictEl.className = 'result-verdict ' + (isCorrect ? 'correct' : 'wrong');
+
+      confBars.innerHTML = '';
+      CLASSES.slice().sort(function(a,b){ return conf[b]-conf[a]; }).forEach(function(c){
+        var row = document.createElement('div');
+        row.className = 'conf-bar-row';
+        row.innerHTML =
+          '<span class="conf-label">'+CLASS_LABELS[c]+'</span>'+
+          '<span class="conf-track"><span class="conf-fill" style="width:0%;background:'+CLASS_COLORS[c]+';"></span></span>'+
+          '<span class="conf-pct">'+(conf[c]*100).toFixed(1)+'%</span>';
+        confBars.appendChild(row);
+        setTimeout((function(rowEl, pct){
+          return function(){ rowEl.querySelector('.conf-fill').style.width = (pct*100)+'%'; };
+        })(row, conf[c]), 50);
+      });
+
+      resultBox.classList.add('show');
+      if(hudConf) hudConf.textContent = 'CONF: ' + (topConf*100).toFixed(2) + '%';
+    });
+  })();
+
+  // ============ Chart.js metrics bar chart (isolated, can fail without breaking the demo above) ============
+  (function initCharts(){
+    try{
+      if(typeof Chart === 'undefined'){ throw new Error('Chart.js failed to load'); }
+      var ctx = document.getElementById('metricsChart').getContext('2d');
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: CLASSES.map(function(c){ return CLASS_LABELS[c]; }),
+          datasets: [
+            {
+              label: 'Precision',
+              data: CLASSES.map(function(c){ return (METRICS[c].precision*100).toFixed(1); }),
+              backgroundColor: 'rgba(79,216,232,0.85)',
+              borderRadius: 3
+            },
+            {
+              label: 'Recall',
+              data: CLASSES.map(function(c){ return (METRICS[c].recall*100).toFixed(1); }),
+              backgroundColor: 'rgba(95,217,138,0.85)',
+              borderRadius: 3
+            },
+            {
+              label: 'F1-score',
+              data: CLASSES.map(function(c){ return (METRICS[c].f1*100).toFixed(1); }),
+              backgroundColor: 'rgba(185,140,255,0.85)',
+              borderRadius: 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              min: 70, max: 100,
+              grid: { color: '#242A31' },
+              ticks: { color: '#8A939E', font: { family: 'IBM Plex Mono', size: 11 } }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: '#8A939E', font: { family: 'IBM Plex Mono', size: 11 } }
+            }
+          },
+          plugins: {
+            legend: {
+              labels: { color: '#8A939E', font: { family: 'IBM Plex Mono', size: 11 }, boxWidth: 12, padding: 16 }
+            },
+            tooltip: {
+              backgroundColor: '#14181D', borderColor: '#242A31', borderWidth: 1,
+              titleFont: { family: 'IBM Plex Mono' }, bodyFont: { family: 'IBM Plex Mono' }
+            }
+          }
+        }
+      });
+    }catch(e){
+      console.error('Chart init failed:', e);
+      var box = document.getElementById('metricsChart');
+      if(box && box.parentNode){
+        box.parentNode.innerHTML = '<p style="color:var(--muted);font-size:13px;">Chart could not load (offline?) — see the per-class numbers above instead.</p>';
+      }
+    }
+  })();
+</script>
+</body>
+</html>
